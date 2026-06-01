@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🎮Multi-Game Hub — Fixed Movie Guesses</title>
+<style>
+  :root{
+    /* Updated attractive two-color blend */
+    --bg1:#ff9a9e;
+    --bg2:#fad0c4;
+    --accent:#ff6b6b;
+    --panel:rgba(255,255,255,0.95);
+    --dark:#0b1724;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI", "Fredoka", "Luckiest Guy", system-ui, sans-serif;
+    background:linear-gradient(120deg,var(--bg1),var(--bg2));color:var(--dark);-webkit-font-smoothing:antialiased;}
+  
+  /* Start Screen Overlay Styles */
+  #startScreen {
+    position: fixed;
+    inset: 0;
+    background: var(--dark);
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+  }
+  #startScreen h1 {
+    font-size: 36px;
+    margin-bottom: 20px;
+    font-weight: 900;
+  }
+  #startScreen #startBtn {
+    background: linear-gradient(90deg, #ffd54d, #ffd670);
+    border: none;
+    padding: 15px 32px;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+    transition: transform 0.2s;
+  }
+  #startScreen #startBtn:hover {
+    transform: scale(1.05);
+  }
+
+  .bg-blobs{position:fixed;inset:0;pointer-events:none;z-index:0}
+  .blob{position:absolute;border-radius:50%;opacity:0.12;filter:blur(18px)}
+  .b1{width:520px;height:520px;background:#ff8a80;left:-120px;top:6%}
+  .b2{width:360px;height:360px;background:#ffd54f;right:-100px;top:2%}
+  .b3{width:300px;height:300px;background:#7c4dff;left:8%;bottom:-80px}
+  header{position:relative;z-index:2;background:rgba(0,0,0,0.45);color:white;padding:18px 20px;display:flex;align-items:center;justify-content:space-between}
+  .logo{display:flex;gap:12px;align-items:center}
+  .orb{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#c83a3a);display:flex;align-items:center;justify-content:center;font-weight:900;color:white;font-size:28px}
+  header h1{font-size:26px;margin:0;font-weight:900}
+  header p{margin:0;font-size:12px;opacity:0.95}
+  .container{max-width:1100px;margin:28px auto;padding:0 18px;position:relative;z-index:2}
+  nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:18px}
+  nav button{background:rgba(255,255,255,0.18);border:none;padding:12px 18px;border-radius:12px;font-weight:800;cursor:pointer;box-shadow:0 6px 12px rgba(0,0,0,0.12);font-size:16px}
+  nav button.active{background:linear-gradient(90deg,#ffd54d,#ffd670);color:#111;transform:scale(1.02)}
+  .hud{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .hud .panel{background:var(--panel);padding:10px 14px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,0.12);font-weight:900;font-size:18px}
+  .game-area{background:var(--panel);border-radius:14px;padding:18px;box-shadow:0 20px 40px rgba(2,6,23,0.18);min-height:380px}
+  .game{display:none}
+  .game.active{display:block}
+  .title{font-size:28px;font-weight:900;margin:8px 0}
+  .subtitle{font-size:14px;color:#444;margin-bottom:10px}
+  .big-input{padding:12px 14px;font-size:18px;border-radius:10px;border:2px solid #ddd;width:70%;max-width:560px;text-align:center;margin:12px auto;display:block}
+  .btn{background:linear-gradient(90deg,var(--accent),#ff8a8a);border:none;color:white;padding:10px 18px;border-radius:10px;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 10px 0 rgba(0,0,0,0.12)}
+  .btn.secondary{background:linear-gradient(90deg,#fff,#f3f3f3);color:var(--dark);box-shadow:0 8px 0 rgba(0,0,0,0.06)}
+  .feedback{font-weight:900;font-size:18px;min-height:26px;margin-top:8px}
+  .memory-grid{display:grid;grid-template-columns:repeat(4,100px);gap:12px;justify-content:center;margin-top:12px}
+  .card{width:100px;height:100px;border-radius:12px;background:#1f2937;color:white;display:flex;align-items:center;justify-content:center;font-size:40px;cursor:pointer;box-shadow:0 10px 20px rgba(0,0,0,0.18)}
+  .card.revealed{background:linear-gradient(90deg,#ffd54d,#ff8a65);color:#111;cursor:default}
+  .ttt{display:grid;grid-template-columns:repeat(3,100px);gap:10px;justify-content:center;margin-top:12px}
+  .cell{width:100px;height:100px;background:#ffffff;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;cursor:pointer;box-shadow:0 8px 16px rgba(0,0,0,0.12)}
+  footer{text-align:center;color:white;opacity:0.9;margin:26px 0}
+  @media(max-width:720px){.memory-grid{grid-template-columns:repeat(3,90px)}.ttt{grid-template-columns:repeat(3,72px)}.cell{width:72px;height:72px;font-size:32px}.big-input{width:92%}}
+
+  /* Center align for all questions and feedback */
+  #rebusClue, #techQ, #cQ, #movieMask, #movieHint { text-align:center; }
+  .title, .subtitle, .feedback, #memoryFb, #tttFb, #rebusFb, #techFb, #cFb, #movieFb { text-align:center; }
+
+  /* Make next/restart group centered too */
+  .game .controls { display:flex; gap:10px; justify-content:center; margin-top:10px; }
+</style>
+</head>
+<body>
+  <div id="startScreen" role="dialog" aria-modal="true">
+    <h1>🎮Multi-Game Hub</h1>
+    <button id="startBtn" aria-label="Start Game">Start Game</button>
+  </div>
+
+  <div class="bg-blobs" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  </div>
+
+  <header>
+    <div class="logo"><div class="orb">A</div>
+      <div><h1>Multi-Game Hub</h1><p>30s rounds · Restart anytime</p></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="btn secondary" id="soundToggle">🔊 On</button>
+      <button class="btn secondary" onclick="location.reload()">↻ Reload</button>
+    </div>
+  </header>
+
+  <main class="container" role="main">
+    <nav aria-label="game tabs">
+      <button data-game="rebus" class="active" onclick="switchTo('rebus')">🧩 Rebus</button>
+      <button data-game="tech" onclick="switchTo('tech')">💻 Tech</button>
+      <button data-game="clang" onclick="switchTo('clang')">🔠 C Quiz</button>
+      <button data-game="memory" onclick="switchTo('memory')">🃏 Memory</button>
+      <button data-game="tictac" onclick="switchTo('tictac')">❌ TicTacToe</button>
+      <button data-game="movie" onclick="switchTo('movie')">🎬 Telugu</button>
+    </nav>
+
+    <div class="hud" id="globalHud" style="margin-bottom:18px">
+      <div class="panel">Game: <span id="hudGame" style="margin-left:8px;color:#111">Rebus</span></div>
+      <div class="panel">Timer: <span id="hudTimer" style="margin-left:8px;color:#111">30s</span></div>
+      <div class="panel">Score: <span id="hudScore" style="margin-left:8px;color:#111">0</span></div>
+      <div class="panel small"><button class="btn secondary" onclick="restartCurrent()">🔄 Restart</button></div>
+    </div>
+
+    <section class="game-area">
+      <div id="rebus" class="game active">
+        <div class="title">🧩 Rebus Puzzle</div>
+        <div id="rebusClue" style="white-space:pre-line;font-size:24px;font-weight:900">—</div>
+        <input id="rebusInput" class="big-input" placeholder="Answer (e.g. mind over matter)" />
+        <div class="controls">
+          <button class="btn" onclick="submitRebus()">Submit</button>
+          <button class="btn secondary" onclick="nextRebus()">Next</button>
+        </div>
+        <div id="rebusFb" class="feedback"></div>
+      </div>
+
+      <div id="tech" class="game" aria-hidden="true">
+        <div class="title">💻 Tech Knowledge</div>
+        <div id="techQ" style="font-size:20px;font-weight:900">—</div>
+        <input id="techInput" class="big-input" placeholder="Type the answer" />
+        <div class="controls">
+          <button class="btn" onclick="submitTech()">Submit</button>
+          <button class="btn secondary" onclick="nextTech()">Next</button>
+        </div>
+        <div id="techFb" class="feedback"></div>
+      </div>
+
+      <div id="clang" class="game" aria-hidden="true">
+        <div class="title">🔠 C Language Quiz</div>
+        <div id="cQ" style="font-size:20px;font-weight:900">—</div>
+        <input id="cInput" class="big-input" placeholder="Type the answer" />
+        <div class="controls">
+          <button class="btn" onclick="submitC()">Submit</button>
+          <button class="btn secondary" onclick="nextC()">Next</button>
+        </div>
+        <div id="cFb" class="feedback"></div>
+      </div>
+
+      <div id="memory" class="game" aria-hidden="true">
+        <div class="title">🃏 Memory Match</div>
+        <div id="memoryGrid" class="memory-grid" aria-live="polite"></div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:12px">
+          <button class="btn" onclick="restartMemory()">Restart</button>
+        </div>
+        <div id="memoryFb" class="feedback"></div>
+      </div>
+
+      <div id="tictac" class="game" aria-hidden="true">
+        <div class="title">❌ Tic Tac Toe</div>
+        <div id="tttBoard" class="ttt" role="grid"></div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:12px">
+          <button class="btn" onclick="restartTtt()">Restart</button>
+        </div>
+        <div id="tttFb" class="feedback"></div>
+      </div>
+
+      <div id="movie" class="game" aria-hidden="true">
+        <div class="title">🎬 Telugu Movie Guess</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+          <img id="movieImage" src="" alt="movie hint" style="max-width:320px;border-radius:10px;box-shadow:0 10px 20px rgba(0,0,0,0.12)">
+          <div id="movieMask" style="font-size:22px;letter-spacing:6px;margin-bottom:6px">—</div>
+          <div id="movieHint" style="font-size:14px;color:#444;margin-bottom:8px">Hint: —</div>
+        </div>
+        <input id="movieInput" class="big-input" placeholder="Type movie name (e.g. Baahubali)" />
+        <div class="controls">
+          <button class="btn" onclick="submitMovie()">Submit</button>
+          <button class="btn secondary" onclick="nextMovie()">Next</button>
+        </div>
+        <div id="movieFb" class="feedback"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Made with ❤️ — Multi-Game Hub</footer>
+
+  <audio id="sndStart" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-retro-changing-tab-206.wav"></audio>
+  <audio id="sndCorrect" src="https://assets.mixkit.co/sfx/preview/mixkit-game-level-up-treasure-2058.mp3"></audio>
+  <audio id="sndWrong" src="https://assets.mixkit.co/sfx/preview/mixkit-player-losing-or-failing-2042.mp3"></audio>
+  <audio id="sndSwitch" src="https://assets.mixkit.co/sfx/preview/mixkit-game-level-completed-2059.mp3"></audio>
+
+<script>
+/* ===== GLOBAL ===== */
+let current = 'rebus';
+let globalTimer = null;
+let timeLeft = 30;
+const scores = { rebus:0, tech:0, clang:0, memory:0, tictac:0, movie:0 };
+const sndCorrect = document.getElementById('sndCorrect');
+const sndWrong = document.getElementById('sndWrong');
+const sndSwitch = document.getElementById('sndSwitch');
+const sndStart = document.getElementById('sndStart');
+let soundOn = true;
+
+document.getElementById('soundToggle').addEventListener('click', ()=>{
+  soundOn = !soundOn;
+  document.getElementById('soundToggle').innerText = soundOn ? '🔊 On' : '🔈 Off';
+});
+function playCorrect(){ if(soundOn) sndCorrect.play(); }
+function playWrong(){ if(soundOn) sndWrong.play(); }
+function playSwitch(){ if(soundOn) sndSwitch.play(); }
+function playStart(){ if(soundOn) sndStart.play(); }
+
+function switchTo(g){
+  current = g;
+  document.querySelectorAll('nav button').forEach(b=> b.classList.toggle('active', b.dataset.game===g));
+  document.querySelectorAll('.game').forEach(el=> el.classList.toggle('active', el.id===g));
+  document.getElementById('hudGame').textContent = capitalize(g);
+  startTimer();
+  renderInitialFor(g);
+  updateHud();
+  playSwitch();
+}
+function capitalize(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function startTimer(){
+  clearInterval(globalTimer);
+  timeLeft = 30;
+  document.getElementById('hudTimer').textContent = timeLeft + 's';
+  globalTimer = setInterval(()=>{
+    timeLeft--;
+    document.getElementById('hudTimer').textContent = timeLeft + 's';
+    if(timeLeft <= 0){
+      clearInterval(globalTimer);
+      onTimeUp();
+    }
+  }, 1000);
+}
+function onTimeUp(){
+  const fb = document.getElementById(current + 'Fb');
+  if(fb){
+    fb.innerHTML = '⏱️ Time up! <button class="btn secondary" onclick="restartCurrent()">Reset</button>';
+  }
+}
+
+function updateHud(){
+  document.getElementById('hudScore').textContent = scores[current] ?? 0;
+}
+
+function restartCurrent(){
+  if(current === 'rebus') restartRebus();
+  if(current === 'tech') restartTech();
+  if(current === 'clang') restartC();
+  if(current === 'memory') restartMemory();
+  if(current === 'tictac') restartTtt();
+  if(current === 'movie') restartMovie();
+  startTimer();
+  updateHud();
+}
+
+/* ===== REBUS ===== */
+const rebusSet = [
+  {clue:'CYCLE CYCLE CYCLE', ans:['tricycle']},
+  {clue:'mil1lion', ans:['one in a million']},
+  {clue:'HOROBOD', ans:['robinhood','robin hood']},
+  {clue:'ЯOOႧ', ans:['back door']},
+  {clue:'stand\n ⸻\n try 2', ans:['try to understand']},
+  {clue:'Get it\n Get it\n Get it\n Get it', ans:['forget it']},
+];
+let rebusIndex = 0;
+function renderRebus(){ document.getElementById('rebusClue').innerText = rebusSet[rebusIndex].clue; document.getElementById('rebusFb').textContent=''; document.getElementById('rebusInput').value=''; }
+function submitRebus(){
+  if(timeLeft <= 0) return;
+  const v = (document.getElementById('rebusInput').value||'').trim().toLowerCase();
+  const fb = document.getElementById('rebusFb');
+  const ok = rebusSet[rebusIndex].ans.some(a => normalize(a) === normalize(v) || normalize(a).includes(normalize(v)) || normalize(v).includes(normalize(a)));
+  if(ok){ scores.rebus += 10; fb.textContent = '✅ Hurray! +10'; playCorrect(); }
+  else { scores.rebus -= 2; fb.textContent = '❌ Oops! Ans: ' + rebusSet[rebusIndex].ans[0]; playWrong(); }
+  updateHud();
+}
+function nextRebus(){ rebusIndex = (rebusIndex + 1) % rebusSet.length; renderRebus(); }
+function restartRebus(){ rebusIndex = 0; scores.rebus = 0; renderRebus(); updateHud(); startTimer(); }
+
+/* ===== TECH ===== */
+const techQ = [
+  {q:'What does ML stand in tech?', a:['machine learning']},
+  {q:'Which company manufactures galaxy smartphones?', a:['samsung']},
+  {q:"Which is the world's most popular search engine today?", a:['Google']},
+  {q:"HTML is used for?", a:['Web Design']},
+  {q:"Which is the world's most popular coding language today?", a:['Python']},
+  {q:"Which tech billionaire founded SpaceX?", a:['Elon Musk','elon musk']}
+];
+let techIndex = 0;
+function renderTech(){ document.getElementById('techQ').innerText = techQ[techIndex].q; document.getElementById('techFb').textContent=''; document.getElementById('techInput').value=''; }
+function submitTech(){ if(timeLeft<=0) return; const v=(document.getElementById('techInput').value||'').trim().toLowerCase(); const fb=document.getElementById('techFb'); const ok = techQ[techIndex].a.some(a => normalize(a).includes(normalize(v)) || normalize(v).includes(normalize(a))); if(ok){ scores.tech += 8; fb.textContent='✅ Hurray! +8'; playCorrect(); } else { scores.tech -= 2; fb.textContent='❌ Oops! Ans: '+techQ[techIndex].a[0]; playWrong(); } updateHud(); }
+function nextTech(){ techIndex = (techIndex + 1) % techQ.length; renderTech(); }
+function restartTech(){ techIndex = 0; scores.tech = 0; renderTech(); updateHud(); startTimer(); }
+
+/* ===== C QUIZ ===== */
+const cQ = [
+  {q:'Which header is required for printf?', a:['stdio.h','stdio']},
+  {q:'Which operator gives the address of a variable?', a:['&','ampersand']},
+  {q:'Which is correct file extension for c programs?', a:['.c']},
+  {q:'which symbol is used to end a statement in C?', a:[';']},
+  {q:'which loop will execute atleast once even if condition is false?', a:['do-while','do while']}
+];
+let cIndex = 0;
+function renderC(){ document.getElementById('cQ').innerText = cQ[cIndex].q; document.getElementById('cFb').textContent=''; document.getElementById('cInput').value=''; }
+function submitC(){ if(timeLeft<=0) return; const v=(document.getElementById('cInput').value||'').trim().toLowerCase(); const fb=document.getElementById('cFb'); const ok=cQ[cIndex].a.some(a=> normalize(a).includes(normalize(v)) || normalize(v).includes(normalize(a))); if(ok){ scores.clang += 9; fb.textContent='✅ Hurray! +9'; playCorrect(); } else { scores.clang -= 2; fb.textContent='❌ Oops! Ans: '+cQ[cIndex].a[0]; playWrong(); } updateHud(); }
+function nextC(){ cIndex = (cIndex + 1) % cQ.length; renderC(); }
+function restartC(){ cIndex = 0; scores.clang = 0; renderC(); updateHud(); startTimer(); }
+
+/* ===== MEMORY ===== */
+const appIcons = ["🎓 ","🍎","🎮","💬","🎀","📷","🎵","⏳"];
+let memDeck = [], memFirst=null, memSecond=null, memLock=false, memMatches=0;
+function buildMem(){
+  memDeck = [];
+  appIcons.forEach(i => { memDeck.push(i); memDeck.push(i); });
+  memDeck.sort(()=>0.5-Math.random());
+}
+function renderMemory(){
+  buildMem();
+  const grid = document.getElementById('memoryGrid'); grid.innerHTML=''; memFirst=memSecond=null; memLock=false; memMatches=0; scores.memory = 0; updateHud(); document.getElementById('memoryFb').textContent='Pairs: 0';
+  memDeck.forEach((sym, idx) => {
+    const d = document.createElement('div'); d.className='card'; d.dataset.sym = sym; d.dataset.idx = idx; d.innerText = ''; d.addEventListener('click', ()=> flipMem(d)); grid.appendChild(d);
+  });
+}
+function flipMem(el){
+  if(timeLeft<=0 || memLock) return;
+  if(el.classList.contains('revealed')) return;
+  el.classList.add('revealed'); el.innerText = el.dataset.sym;
+  if(!memFirst){ memFirst = el; return; }
+  memSecond = el; memLock = true;
+  if(memFirst.dataset.sym === memSecond.dataset.sym){
+    memMatches++; scores.memory++; updateHud(); document.getElementById('memoryFb').textContent = 'Pairs: '+memMatches; playCorrect();
+    memFirst = memSecond = null; memLock = false;
+    if(memMatches === appIcons.length){ document.getElementById('memoryFb').textContent = '🎉 All matched!'; clearInterval(globalTimer); }
+  } else {
+    setTimeout(()=>{ memFirst.classList.remove('revealed'); memSecond.classList.remove('revealed'); memFirst.innerText=''; memSecond.innerText=''; memFirst=null; memSecond=null; memLock=false; scores.memory = Math.max(0, scores.memory - 1); updateHud(); playWrong(); }, 700);
+  }
+}
+function restartMemory(){ scores.memory = 0; renderMemory(); updateHud(); startTimer(); }
+
+/* ===== TIC TAC TOE ===== */
+let tttBoard = Array(9).fill(''), tttTurn='X', tttOver=false;
+function renderTtt(){
+  const board = document.getElementById('tttBoard'); board.innerHTML=''; tttBoard = Array(9).fill(''); tttTurn = 'X'; tttOver=false; scores.tictac = 0; updateHud(); document.getElementById('tttFb').textContent='';
+  for(let i=0;i<9;i++){
+    const cell = document.createElement('div'); cell.className='cell'; cell.dataset.i=i; cell.addEventListener('click', ()=> playTtt(cell) ); board.appendChild(cell);
+  }
+}
+function playTtt(cell){
+  if(timeLeft<=0 || tttOver) return;
+  const i = Number(cell.dataset.i); if(tttBoard[i]) return;
+  tttBoard[i] = 'X'; cell.innerText = 'X';
+  const w = checkTttWin(); if(w){ tttOver=true; document.getElementById('tttFb').textContent = w + ' wins!'; scores.tictac += 10; updateHud(); playCorrect(); clearInterval(globalTimer); return; }
+  if(!tttBoard.includes('')){ tttOver=true; document.getElementById('tttFb').textContent='Draw!'; clearInterval(globalTimer); return; }
+  setTimeout(()=>{ const empties = tttBoard.map((v,idx)=>v===''?idx:null).filter(x=>x!==null); const pick = empties[Math.floor(Math.random()*empties.length)]; tttBoard[pick] = 'O'; document.querySelectorAll('#tttBoard .cell')[pick].innerText = 'O'; const w2 = checkTttWin(); if(w2){ tttOver=true; document.getElementById('tttFb').textContent = w2+' wins!'; scores.tictac += 10; updateHud(); playCorrect(); clearInterval(globalTimer); } }, 300);
+}
+function checkTttWin(){ const b=tttBoard; const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(const l of L){ if(b[l[0]] && b[l[0]]===b[l[1]] && b[l[1]]===b[l[2]]) return b[l[0]]; } return null; }
+function restartTtt(){ scores.tictac = 0; updateHud(); renderTtt(); startTimer(); }
+
+/* ===== MOVIE GUESS (Fixed Structure) ===== */
+const movies = [
+    {
+        title: 'salaar',
+        hint: '',
+        img : 'https://filmfare.wwmindia.com/content/2023/jul/prabhassalaar41688381646.jpg'
+    },
+  {
+    title: 'Julayi',
+    hint: '"Class lo unnappudu evdaina answer chepthadu..."',
+    img: 'https://m.media-amazon.com/images/M/MV5BZjM3MGFiN2MtMDMyNy00MGQ2LWE5MDQtNWYwNzg4NDdiMGM5XkEyXkFqcGc@._V1_.jpg'
+  },
+  {
+    title: 'Baahubali',
+    hint: '"Mama, no one is born to kill me when you are behind me"',
+    img: 'https://images.livemint.com/rf/Image-621x414/LiveMint/Period2/2018/05/09/Photos/Processed/bahubali2-kNzC--621x414@LiveMint.jpg'
+  },
+  {
+    title: 'Mirchi',
+    hint: '"Cutout chusi konni konni nammeyyali dude"',
+    img : 'https://img10.hotstar.com/image/upload/f_auto,q_auto/sources/r1/cms/prod/9691/1369691-i-a738269bbdd5'
+  },
+  {
+    title: 'sarileru neekevvaru',
+    hint: '"Meeku ardhamavuthondhaaaa?"',
+    img: 'https://images.firstpost.com/wp-content/uploads/2020/01/Sarileru-Neekevvaru-Trailer-Mahesh-Babu-759.jpg?im=FitAndFill=(596,336)'
+  },
+  {
+    title: 'Bommarillu',
+    hint: '"Veelu aithe naalugu maatalu, kudirithe oka cup coffee..."',
+    img: 'https://s3images.zee5.com/wp-content/uploads/sites/7/2020/07/Bommarillu.jpg'
+  }
+];
+let movieIndex = 0;
+
+function normalize(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+function maskTitle(title){ return title.split('').map(ch => /[A-Za-z]/.test(ch) ? '_' : ch).join(' '); }
+function renderMovie(){
+  const m = movies[movieIndex];
+  document.getElementById('movieMask').textContent = maskTitle(m.title);
+  document.getElementById('movieHint').textContent = 'Hint: ' + m.hint;
+  document.getElementById('movieFb').textContent = '';
+  document.getElementById('movieInput').value = '';
+  const img = document.getElementById('movieImage');
+  img.src = m.img;
+  img.alt = m.title + ' poster';
+  updateHud();
+}
+function submitMovie(){
+  if(timeLeft <= 0) return;
+  const user = (document.getElementById('movieInput').value||'').trim();
+  const normUser = normalize(user);
+  const normTitle = normalize(movies[movieIndex].title);
+  const fb = document.getElementById('movieFb');
+  const ok = normUser && (normUser === normTitle || normUser.includes(normTitle) || normTitle.includes(normUser));
+  if(ok){
+    scores.movie = (scores.movie||0) + 12;
+    fb.textContent = '✅ Hurray! +12';
+    playCorrect();
+    updateHud();
+    setTimeout(()=>{ movieIndex = (movieIndex+1) % movies.length; renderMovie(); }, 900);
+  } else {
+    scores.movie = Math.max(0,(scores.movie||0) - 2);
+    fb.textContent = '❌ Oops! Try again or press Next. Example: ' + movies[movieIndex].title;
+    playWrong();
+    updateHud();
+  }
+}
+function nextMovie(){ movieIndex = (movieIndex + 1) % movies.length; renderMovie(); }
+function restartMovie(){ movieIndex = 0; scores.movie = 0; renderMovie(); updateHud(); startTimer(); }
+
+/* ===== HELPERS & INITIAL RENDER ===== */
+function renderInitialFor(g){
+  if(g==='rebus') renderRebus();
+  if(g==='tech') renderTech();
+  if(g==='clang') renderC();
+  if(g==='memory') renderMemory();
+  if(g==='tictac') renderTtt();
+  if(g==='movie') renderMovie();
+  updateHud();
+}
+
+/* Start button logic */
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  playStart();
+  document.getElementById('startScreen').style.display = 'none';
+  switchTo('rebus');
+});
+</script>
+</body>
+</html>
